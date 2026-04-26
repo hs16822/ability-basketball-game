@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BASKETBALL MASTER - Quiz to Play</title>
+    
+    <style>
+        /* --- 基礎設定 --- */
+        body { 
+            margin: 0; overflow: hidden; background-color: #4EC0CA; 
+            touch-action: none; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            user-select: none; -webkit-user-select: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh;
+        }
+
+        /* --- 載入動畫 --- */
+        #loading-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(135deg, #4EC0CA, #87CEEB); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.5s ease;
+        }
+        .basketball-loader { position: relative; top: -20px; }
+        .ball-loader {
+            position: absolute; background-color: #e76f51; border-radius: 50%;
+            width: 100px; height: 100px; overflow: hidden; border: 3px solid #333;
+            animation: bounce 1.5s ease-in infinite; z-index: 2; left: -50px;
+        }
+        @keyframes bounce {
+            0% {transform: translate3d(0, 0, 0) rotate(0deg);} 25% {transform: translate3d(0, -185px, 0) rotate(90deg);}
+            50% {transform: translate3d(0, 0, 0) rotate(180deg);} 75% {transform: translate3d(0, -185px, 0) rotate(270deg);}
+            100% {transform: translate3d(0, 0, 0) rotate(360deg);}
+        }
+        .ball-loader:before, .ball-loader:after { content:""; position: absolute; background-color: #333; width: 110px; height: 3px; top: 50px; left: -5px; }
+        .ball-loader:before { transform: rotate(45deg); } .ball-loader:after { transform: rotate(-45deg); }
+        .lines-loader { position: absolute; border-radius: 50%; border: 3px solid #333; width: 70px; height: 70px; left: -20px; top: -20px; }
+        .lines-loader:before { content:""; position: absolute; border-radius: 50%; border: 3px solid #333; width: 70px; height: 70px; top: 65px; left: 60px; }
+        .shadow-loader {
+            position: absolute; width: 100px; height: 15px; background-color: rgba(0,0,0,0.15);
+            border-radius: 50%; top: 95px; z-index: 1; left: -47px; animation: scale 1.5s ease-in infinite;
+        }
+        @keyframes scale { 0%, 50%, 100% {transform: scaleX(1);} 25%, 75% {transform: scaleX(0.7);} }
+        #loading-text { margin-top: 120px; font-size: clamp(24px, 4vw, 32px); color: #fff; font-weight: bold; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); animation: blink 1s infinite alternate; }
+        @keyframes blink { 0% {opacity: 1;} 100% {opacity: 0.6;} }
+
+        /* --- 遊戲 UI (毛玻璃) --- */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 15px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            padding: clamp(10px, 2vw, 20px) clamp(15px, 3vw, 25px);
+        }
+
+        /* --- Quiz 解鎖畫面 --- */
+        #quiz-screen {
+            display: none; flex-direction: column; align-items: center; 
+            justify-content: flex-start;
+            padding-top: 8vh; 
+            width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; z-index: 500;
+            background: radial-gradient(circle, #87CEEB 0%, #4EC0CA 100%);
+        }
+        #quiz-container {
+            width: clamp(280px, 85%, 800px); text-align: center; display: flex; flex-direction: column; gap: 15px;
+            transition: transform 0.1s;
+        }
+        #quiz-question {
+            font-size: clamp(36px, 8vw, 60px); color: #FFF; text-shadow: 2px 2px 0 #FF6600, 4px 4px 0 rgba(0,0,0,0.3);
+            margin: 0 0 10px 0; font-weight: 900; line-height: 1.2;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #quiz-emoji {
+            font-size: clamp(80px, 15vw, 160px); filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.3));
+            margin-bottom: 10px;
+        }
+        #quiz-progress {
+            font-size: clamp(20px, 4vw, 32px); color: #fff; font-weight: bold; text-shadow: 2px 2px 0 #FF6600;
+            margin-bottom: 10px;
+        }
+        #quiz-options {
+            display: flex; flex-direction: column; gap: clamp(15px, 2.5vw, 25px); width: 100%;
+        }
+        .quiz-btn {
+            background: linear-gradient(135deg, #FFD700, #FFA500); color: #333; 
+            border: 4px solid #FFF; border-radius: 20px; 
+            padding: clamp(15px, 3vw, 25px); font-size: clamp(24px, 4.5vw, 40px); 
+            font-weight: bold; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.2); 
+            transition: transform 0.1s, filter 0.1s; word-wrap: break-word; white-space: normal;
+            font-family: "Comic Sans MS", "Comic Sans", "Chalkboard SE", cursive;
+        }
+        .quiz-btn:active { transform: scale(0.95); filter: brightness(0.9); }
+
+        /* --- 籃球遊戲 UI --- */
+        #game-ui-wrapper { display: none; }
+        #top-ui-container {
+            position: absolute; top: 2%; left: 2%; right: 2%;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            z-index: 20; pointer-events: none;
+        }
+        #score-panel { pointer-events: auto; }
+        h1 { margin: 0 0 10px 0; font-size: clamp(20px, 3vw, 36px); color: #FFF; text-shadow: 2px 2px 0 #FF6600, 4px 4px 0 rgba(0,0,0,0.3); font-weight: bold; letter-spacing: 2px; }
+        .stat { margin: 5px 0; font-size: clamp(16px, 2.5vw, 28px); font-weight: bold; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); color: white;}
+        #scoreDisplay { color: #FFD700; font-size: 1.2em; } #streakDisplay { color: #00FF7F; font-size: 1.2em; }
+
+        #btn-group { display: flex; gap: clamp(5px, 1.5vw, 15px); pointer-events: auto; }
+        button.game-btn { 
+            background: linear-gradient(135deg, #FF8C00, #FF4500); color: white; border: 2px solid rgba(255,255,255,0.5); 
+            border-radius: 12px; padding: clamp(6px, 1.5vw, 15px) clamp(10px, 2vw, 25px); font-size: clamp(14px, 2vw, 22px); 
+            font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3); touch-action: manipulation; transition: transform 0.1s;
+            white-space: nowrap; font-family: inherit;
+        }
+        button.game-btn:active { transform: scale(0.92); }
+        .btn-blue { background: linear-gradient(135deg, #1E90FF, #0000CD) !important; }
+
+        #message { position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%); font-size: clamp(40px, 8vw, 90px); color: #FFD700; font-weight: bold; -webkit-text-stroke: clamp(1px, 0.5vw, 3px) #FF4500; text-shadow: 4px 4px 10px rgba(0,0,0,0.6); display: none; z-index: 10; text-align: center; pointer-events: none; white-space: nowrap; }
+        #instruction { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); text-align: center; color: white; font-size: clamp(16px, 3.5vw, 32px); text-shadow: 2px 2px 4px rgba(0,0,0,0.8); font-weight: bold; pointer-events: none; width: 85%; max-width: 600px; z-index: 20;}
+
+        /* --- 排行榜 Modal --- */
+        #modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 25, 47, 0.9); backdrop-filter: blur(10px); color: white; padding: clamp(20px, 5vw, 50px); border-radius: 20px; border: 3px solid #1E90FF; box-shadow: 0 0 30px rgba(30,144,255,0.5); z-index: 100; text-align: center; width: 85%; max-width: 500px; }
+        #modal h2 { margin-top: 0; color: #FFD700; font-size: clamp(28px, 6vw, 48px); text-shadow: 2px 2px 0 #FF4500; }
+        #modal ol { font-size: clamp(20px, 4.5vw, 36px); text-align: left; padding-left: 0; list-style-position: inside; margin-bottom: 25px; }
+        #modal li { margin: 12px 0; font-weight: bold; background: rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; display: flex; justify-content: space-between;}
+
+        /* --- Game Over & 鍵盤 --- */
+        #gameOverScreen {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.95) 100%); backdrop-filter: blur(5px);
+            z-index: 50; flex-direction: column; align-items: center; justify-content: center; color: white; text-align: center;
+        }
+        #gameOverScreen h2 { font-size: clamp(40px, 10vw, 80px); color: #FF4500; text-shadow: 3px 3px 0 #fff; margin: 10px 0; }
+        #gameOverScreen .final-score { font-size: clamp(28px, 6vw, 56px); color: #FFD700; margin-bottom: 20px; font-weight: bold; }
+        
+        #nameDisplay {
+            font-size: clamp(24px, 6vw, 48px); letter-spacing: clamp(2px, 1.5vw, 5px);
+            background: rgba(255,255,255,0.1); border: 2px solid #00FF00; border-radius: 10px;
+            padding: 10px 20px; margin-bottom: 20px; min-width: 250px; max-width: 90%; min-height: 40px; 
+            color: #00FF00; box-shadow: inset 0 0 10px rgba(0,255,0,0.2); word-wrap: break-word; display: flex; align-items: center; justify-content: center;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        
+        .keyboard {
+            display: grid; grid-template-columns: repeat(10, 1fr); gap: clamp(4px, 1.5vw, 10px);
+            width: 95%; max-width: 800px; padding: clamp(10px, 3vw, 25px); background: rgba(255,255,255,0.15); 
+            border-radius: 15px; border: 1px solid rgba(255,255,255,0.2);
+        }
+        .key {
+            background: rgba(255,255,255,0.9); color: #222; font-size: clamp(18px, 4.5vw, 36px); font-weight: bold; border: none;
+            border-radius: 8px; padding: clamp(10px, 3vw, 20px) 0; cursor: pointer; box-shadow: 0 4px 0 #bbb; transition: all 0.1s; font-family: inherit;
+        }
+        .key:active { box-shadow: 0 0px 0 #bbb; transform: translateY(4px); background: #ddd; }
+        .key.action { background: #FFD700; box-shadow: 0 4px 0 #DAA520; grid-column: span 2; }
+        .key.enter { background: #32CD32; color: white; box-shadow: 0 4px 0 #228B22; grid-column: span 3; }
+        
+        @media (max-height: 450px) {
+            #quiz-screen { padding-top: 2vh; }
+            #quiz-question { font-size: 28px; margin-bottom: 5px; }
+            #quiz-emoji { font-size: 60px; margin-bottom: 5px; }
+            .quiz-btn { font-size: 18px; padding: 10px; }
+            #gameOverScreen h2 { margin: 0; font-size: 30px;}
+            #nameDisplay { margin-bottom: 10px; min-height: 30px; padding: 5px 10px;}
+            .keyboard { padding: 5px; gap: 4px;}
+            .key { padding: 5px 0; font-size: 14px;}
+            h1 { font-size: 16px; margin: 0 0 5px 0;}
+            .stat { font-size: 14px; margin: 2px 0;}
+        }
+        @media (max-width: 380px) {
+            #top-ui-container { flex-direction: column; align-items: center; gap: 10px; }
+            #score-panel { width: 90%; text-align: center; }
+            #btn-group { width: 100%; justify-content: center; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="loading-screen">
+        <div class="basketball-loader"><div class="ball-loader"><div class="lines-loader"></div></div><div class="shadow-loader"></div></div>
+        <div id="loading-text">LOADING...</div>
+    </div>
+
+    <div id="quiz-screen">
+        <div id="quiz-container" class="glass-panel">
+            <h2 id="quiz-question">Loading...</h2>
+            <div id="quiz-emoji">❓</div>
+            <div id="quiz-progress">UNLOCK GAME: <span id="quiz-score" style="color:#00FF7F; font-size:1.2em;">0</span> / 3</div>
+            <div id="quiz-options">
+                </div>
+        </div>
+    </div>
+
+    <div id="game-ui-wrapper">
+        <div id="top-ui-container">
+            <div id="score-panel" class="glass-panel">
+                <h1>BASKETBALL</h1>
+                <div class="stat">SCORE: <span id="scoreDisplay">0</span></div>
+                <div class="stat">COMBO: <span id="streakDisplay">0</span></div>
+            </div>
+            
+            <div id="btn-group">
+                <button id="audioBtn" class="game-btn btn-blue">🔊 SOUND: ON</button>
+                <button class="game-btn btn-blue" onclick="showLeaderboard(false)">🏆 TOP 5</button>
+            </div>
+        </div>
+        
+        <div id="message">GREAT! 🔥</div>
+        <div id="instruction" class="glass-panel">DRAG TO AIM & RELEASE! 🏀<br>(往上滑動並控制方向)</div>
+
+        <div id="gameOverScreen">
+            <h2>GAME OVER!</h2>
+            <div class="final-score">SCORE: <span id="finalScoreVal">0</span></div>
+            <div style="font-size:clamp(14px, 3.5vw, 28px); margin-bottom:5px; font-weight:bold;">ENTER YOUR NAME (MAX 15):</div>
+            <div id="nameDisplay"></div>
+            <div class="keyboard" id="keyboardContainer"></div>
+        </div>
+
+        <div id="modal">
+            <h2>🏆 LEADERBOARD</h2>
+            <ol id="scoreList"></ol>
+            <button class="game-btn btn-blue" style="width: 100%; font-size: clamp(18px, 4vw, 24px); padding: 15px; border-radius: 15px;" onclick="window.startNewGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import * as CANNON from 'cannon-es';
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let soundEnabled = true;
+        let noiseBuffer;
+
+        function initAudio() {
+            if(!audioCtx) {
+                audioCtx = new AudioContext();
+                const bufferSize = audioCtx.sampleRate * 1.5; 
+                noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                let output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) { output[i] = Math.random() * 2 - 1; }
+            }
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // --- 音效函數 ---
+        function playQuizCorrectSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(1108, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function playQuizWrongSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        }
+
+        // --- 1. 問答關卡邏輯 (Quiz Logic) ---
+        window.correctAnswersCount = 0;
+        const requiredAnswers = 3;
+        let isGameInitialized = false; // 紀錄 3D 遊戲是否已載入
+
+        const vocabList = [
+            { word: 'sing', emoji: '🎤' },
+            { word: 'swim', emoji: '🏊' },
+            { word: 'dance', emoji: '💃' },
+            { word: 'read', emoji: '📖' },
+            { word: 'write', emoji: '✏️' }
+        ];
+
+        window.loadNextQuiz = function() {
+            // 如果達到所需題數，則進入遊戲畫面
+            if (window.correctAnswersCount >= requiredAnswers) {
+                document.getElementById('quiz-screen').style.display = 'none';
+                document.getElementById('game-ui-wrapper').style.display = 'block';
+                
+                if (!isGameInitialized) {
+                    initBasketballGame(); 
+                    isGameInitialized = true;
+                } else {
+                    // 若遊戲已初始化過，直接重置場景狀態
+                    if(window.resetBasketballState) window.resetBasketballState();
+                }
+                return;
+            }
+
+            const actualAbility = vocabList[Math.floor(Math.random() * vocabList.length)];
+            const askedQuestion = vocabList[Math.floor(Math.random() * vocabList.length)];
+
+            document.getElementById('quiz-score').innerText = window.correctAnswersCount;
+            document.getElementById('quiz-emoji').innerText = actualAbility.emoji;
+            document.getElementById('quiz-question').innerText = `Can you ${askedQuestion.word}?`;
+
+            const optionsDiv = document.getElementById('quiz-options');
+            optionsDiv.innerHTML = '';
+
+            let correctOption, wrongOption;
+
+            if (actualAbility.word === askedQuestion.word) {
+                correctOption = "Yes, I can.";
+                let wrongVocab = vocabList.find(v => v.word !== actualAbility.word);
+                wrongOption = `No, I can't. I can ${wrongVocab.word}.`;
+            } else {
+                correctOption = `No, I can't. I can ${actualAbility.word}.`;
+                wrongOption = "Yes, I can.";
+            }
+
+            const options = [
+                { text: correctOption, isCorrect: true },
+                { text: wrongOption, isCorrect: false }
+            ];
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-btn';
+                btn.innerText = opt.text;
+                btn.onclick = () => handleQuizAnswer(opt.isCorrect);
+                optionsDiv.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(isCorrect) {
+            initAudio(); 
+            
+            const btns = document.querySelectorAll('.quiz-btn');
+            btns.forEach(btn => btn.style.pointerEvents = 'none');
+
+            const container = document.getElementById('quiz-container');
+
+            if (isCorrect) {
+                window.correctAnswersCount++;
+                playQuizCorrectSound();
+                
+                container.style.transform = 'scale(1.05)';
+                setTimeout(() => {
+                    container.style.transform = 'scale(1)';
+                    window.loadNextQuiz();
+                }, 300);
+
+            } else {
+                playQuizWrongSound();
+                
+                container.style.transform = 'translate(-15px, 0)';
+                setTimeout(() => container.style.transform = 'translate(15px, 0)', 50);
+                setTimeout(() => container.style.transform = 'translate(-15px, 0)', 100);
+                setTimeout(() => container.style.transform = 'translate(15px, 0)', 150);
+                setTimeout(() => container.style.transform = 'translate(0, 0)', 200);
+
+                setTimeout(() => {
+                    window.loadNextQuiz();
+                }, 600);
+            }
+        }
+
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    document.getElementById('quiz-screen').style.display = 'flex';
+                    window.loadNextQuiz(); 
+                }, 500);
+            }, 1500);
+        });
+
+        // --- 2. 籃球遊戲邏輯 ---
+        function initBasketballGame() {
+            
+            document.getElementById('audioBtn').addEventListener('click', function(e) {
+                soundEnabled = !soundEnabled;
+                this.innerText = soundEnabled ? '🔊 SOUND: ON' : '🔇 SOUND: OFF';
+                if (soundEnabled && !audioCtx) initAudio();
+            });
+
+            function playBounceSound(velocity) {
+                if (!soundEnabled || !audioCtx) return;
+                const volume = Math.min(Math.abs(velocity) / 5, 1.0);
+                if (volume < 0.05) return; 
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+            }
+
+            function playSwishSound() {
+                if (!soundEnabled || !audioCtx || !noiseBuffer) return;
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass'; filter.frequency.value = 1000;
+                const gain = audioCtx.createGain();
+                
+                noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+                
+                gain.gain.setValueAtTime(1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                
+                noise.start(); noise.stop(audioCtx.currentTime + 0.3);
+            }
+
+            function playArcadeDing() {
+                if (!soundEnabled || !audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                
+                osc.type = 'square'; 
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime); 
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); 
+                
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+                
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+
+            let score = 0, streak = 0, isShooting = false, isGameOver = false;
+            let startX = 0, startY = 0, startTime = 0, hasScoredThisThrow = false;
+            let sessionScores = []; 
+            let scoreAnimations = []; 
+
+            let playerName = "";
+            const maxNameLength = 15;
+            const nameDisplay = document.getElementById('nameDisplay');
+            const keyboardContainer = document.getElementById('keyboardContainer');
+            const keys = ['Q','W','E','R','T','Y','U','I','O','P','A','S','D','F','G','H','J','K','L','Z','X','C','V','B','N','M'];
+
+            keys.forEach(key => {
+                const btn = document.createElement('button'); btn.className = 'key'; btn.innerText = key;
+                btn.onclick = () => { if (playerName.length < maxNameLength) { playerName += key; updateNameDisplay(); } };
+                keyboardContainer.appendChild(btn);
+            });
+            const delBtn = document.createElement('button'); delBtn.className = 'key action'; delBtn.innerText = 'DEL';
+            delBtn.onclick = () => { playerName = playerName.slice(0, -1); updateNameDisplay(); }; keyboardContainer.appendChild(delBtn);
+
+            const enterBtn = document.createElement('button'); enterBtn.className = 'key enter'; enterBtn.innerText = 'ENTER';
+            enterBtn.onclick = () => submitScore(); keyboardContainer.appendChild(enterBtn);
+
+            function updateNameDisplay() { nameDisplay.innerText = playerName + (playerName.length < maxNameLength ? '_' : ''); }
+
+            window.submitScore = function() {
+                if (playerName.trim() === "") playerName = "PLAYER";
+                sessionScores.push({ name: playerName, score: score });
+                sessionScores.sort((a, b) => b.score - a.score);
+                document.getElementById('gameOverScreen').style.display = 'none';
+                window.showLeaderboard(true);
+            }
+
+            window.showLeaderboard = function(fromGameOver = false) {
+                const list = document.getElementById('scoreList');
+                list.innerHTML = sessionScores.length 
+                    ? sessionScores.slice(0, 5).map(s => `<li><span>${s.name}</span> <span style="color:#FFD700">${s.score}</span></li>`).join('') 
+                    : '<li style="justify-content:center;">NO SCORES</li>';
+                document.getElementById('modal').style.display = 'block';
+                
+                const btn = document.querySelector('#modal button');
+                if(fromGameOver) { 
+                    btn.innerText = 'PLAY AGAIN 🔄'; 
+                    btn.onclick = window.startNewGame; // 確保綁定到重啟函數
+                } else { 
+                    btn.innerText = 'CLOSE ❌'; 
+                    btn.onclick = () => document.getElementById('modal').style.display = 'none'; 
+                }
+            }
+
+            // === 核心修正：讓遊戲回到問答模式 ===
+            window.startNewGame = function() {
+                // 1. 隱藏排行榜與遊戲介面
+                document.getElementById('modal').style.display = 'none';
+                document.getElementById('game-ui-wrapper').style.display = 'none';
+                
+                // 2. 重置通關條件與分數顯示
+                window.correctAnswersCount = 0;
+                document.getElementById('quiz-score').innerText = window.correctAnswersCount;
+                
+                // 3. 顯示問答介面並載入新題目
+                document.getElementById('quiz-screen').style.display = 'flex';
+                window.loadNextQuiz();
+            }
+
+            // 提供給內部重新進入遊戲時，將籃球重置用的函數
+            window.resetBasketballState = function() {
+                score = 0; streak = 0; isGameOver = false;
+                document.getElementById('scoreDisplay').innerText = score;
+                document.getElementById('streakDisplay').innerText = streak;
+                document.getElementById('instruction').style.opacity = '1';
+                
+                ballBody.position.set(0, 1.5, 6); 
+                ballBody.velocity.set(0, 0, 0); 
+                ballBody.angularVelocity.set(0, 0, 0); 
+                ballBody.sleep();
+            }
+
+            function triggerGameOver() {
+                isGameOver = true; document.getElementById('finalScoreVal').innerText = score;
+                document.getElementById('gameOverScreen').style.display = 'flex';
+                playerName = ""; updateNameDisplay();
+            }
+
+            // --- 建立 3D 場景 ---
+            const scene = new THREE.Scene(); scene.background = new THREE.Color(0x5CB8E4); scene.fog = new THREE.Fog(0x5CB8E4, 15, 40);
+            const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 3.5, 10); camera.lookAt(0, 5.5, -4); 
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+            renderer.shadowMap.enabled = true; 
+            document.getElementById('game-ui-wrapper').appendChild(renderer.domElement);
+
+            const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
+            const mat = new CANNON.Material(); world.addContactMaterial(new CANNON.ContactMaterial(mat, mat, { friction: 0.1, restitution: 0.7 }));
+
+            const floorGeo = new THREE.PlaneGeometry(50, 50); const floorMat = new THREE.MeshStandardMaterial({ color: 0xDEB887, roughness: 0.8 }); 
+            const floorMesh = new THREE.Mesh(floorGeo, floorMat); floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true; scene.add(floorMesh);
+            const floorBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mat }); floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(floorBody);
+
+            const sunGeo = new THREE.SphereGeometry(3, 32, 32); const sunMat = new THREE.MeshBasicMaterial({ color: 0xFFEB3B }); const sun = new THREE.Mesh(sunGeo, sunMat); sun.position.set(-12, 12, -25); scene.add(sun);
+
+            function createCloud(x, y, z, scale) {
+                const cloudGroup = new THREE.Group(); const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+                const sphereGeo = new THREE.SphereGeometry(1.5, 12, 12);
+                const m1 = new THREE.Mesh(sphereGeo, cloudMat); const m2 = new THREE.Mesh(sphereGeo, cloudMat); m2.position.set(1.2, -0.5, 0.5); m2.scale.set(0.8, 0.8, 0.8); const m3 = new THREE.Mesh(sphereGeo, cloudMat); m3.position.set(-1.2, -0.5, -0.5); m3.scale.set(0.8, 0.8, 0.8);
+                cloudGroup.add(m1, m2, m3); cloudGroup.position.set(x, y, z); cloudGroup.scale.set(scale, scale, scale); scene.add(cloudGroup);
+            }
+            createCloud(8, 10, -20, 1.2); createCloud(-10, 8, -15, 0.8); createCloud(15, 12, -28, 1.5);
+
+            const boundaryThickness = 1;
+            const backWall = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(5, 6, boundaryThickness)), position: new CANNON.Vec3(0, 6, -5.5) }); world.addBody(backWall);
+            const ceiling = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(5, boundaryThickness, 5)), position: new CANNON.Vec3(0, 9, -2) }); world.addBody(ceiling);
+            const leftWall = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(boundaryThickness, 6, 5)), position: new CANNON.Vec3(-5, 6, -2) }); world.addBody(leftWall);
+            const rightWall = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(boundaryThickness, 6, 5)), position: new CANNON.Vec3(5, 6, -2) }); world.addBody(rightWall);
+
+            const hoopGroup = new THREE.Group(); hoopGroup.position.set(0, 6, -4); scene.add(hoopGroup);
+            const board = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })); board.castShadow = true; hoopGroup.add(board);
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 16, 32), new THREE.MeshStandardMaterial({ color: 0xff0000 })); rim.position.set(0, -0.8, 0.7); rim.rotation.x = Math.PI / 2; hoopGroup.add(rim);
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6.5, 16), new THREE.MeshStandardMaterial({ color: 0x333333 })); pillar.position.set(0, -3.5, -0.5); pillar.castShadow = true; hoopGroup.add(pillar);
+
+            const boardBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, position: new CANNON.Vec3(0, 6, -4) });
+            boardBody.addShape(new CANNON.Box(new CANNON.Vec3(2, 1.5, 0.05))); boardBody.addShape(new CANNON.Box(new CANNON.Vec3(0.15, 3.25, 0.15)), new CANNON.Vec3(0, -3.5, -0.5)); world.addBody(boardBody);
+
+            const ballBody = new CANNON.Body({ mass: 1, shape: new CANNON.Sphere(0.4), position: new CANNON.Vec3(0, 1.5, 6), material: mat }); world.addBody(ballBody);
+            const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 32), new THREE.MeshStandardMaterial({ color: 0xff6600, roughness: 0.7 })); ballMesh.castShadow = true; scene.add(ballMesh);
+
+            ballBody.addEventListener("collide", function(e){
+                const relativeVelocity = e.contact.getImpactVelocityAlongNormal();
+                playBounceSound(relativeVelocity);
+            });
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const light = new THREE.DirectionalLight(0xffffff, 0.8); light.position.set(5, 15, 10); light.castShadow = true; 
+            light.shadow.mapSize.width = 1024; light.shadow.mapSize.height = 1024; scene.add(light);
+
+            const handleStart = (x, y, e) => { 
+                initAudio(); 
+                if (isShooting || isGameOver || (e.target && e.target.tagName === 'BUTTON')) return;
+                startX = x; startY = y; startTime = Date.now(); 
+            };
+            const handleEnd = (x, y, e) => {
+                if (isShooting || isGameOver || (e.target && e.target.tagName === 'BUTTON')) return;
+                const distY = startY - y; const distX = startX - x; const time = (Date.now() - startTime) / 1000;
+                if (distY > 10) shoot(distX, distY, time);
+            };
+
+            window.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY, e)); window.addEventListener('mouseup', e => handleEnd(e.clientX, e.clientY, e));
+            window.addEventListener('touchstart', e => handleStart(e.touches[0].clientX, e.touches[0].clientY, e), {passive: false}); window.addEventListener('touchend', e => handleEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY, e));
+
+            function shoot(distX, distY, time) {
+                isShooting = true; hasScoredThisThrow = false; document.getElementById('instruction').style.opacity = '0.2';
+                
+                const screenRatioY = 800 / window.innerHeight; 
+                const screenRatioX = 400 / window.innerWidth;
+                const adjustedDistY = distY * screenRatioY;
+                const adjustedDistX = distX * screenRatioX;
+
+                const vY = Math.min(14, 9 + (adjustedDistY / time) * 0.005); 
+                const vX = -(adjustedDistX / time) * 0.004; const vZ = -10; 
+                
+                ballBody.wakeUp(); ballBody.velocity.set(vX, vY, vZ); ballBody.angularVelocity.set(-Math.PI, 0, 0); 
+                setTimeout(evaluateShot, 3000);
+            }
+
+            function evaluateShot() {
+                ballBody.position.set(0, 1.5, 6); ballBody.velocity.set(0, 0, 0); ballBody.angularVelocity.set(0, 0, 0); ballBody.sleep();
+                isShooting = false;
+                if (!hasScoredThisThrow) triggerGameOver();
+                else document.getElementById('instruction').style.opacity = '1';
+            }
+
+            function showMsg(txt) {
+                const el = document.getElementById('message'); el.innerText = txt; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 1200);
+            }
+
+            function animate() {
+                requestAnimationFrame(animate); world.step(1/60);
+                ballMesh.position.copy(ballBody.position); ballMesh.quaternion.copy(ballBody.quaternion);
+
+                for (let i = scoreAnimations.length - 1; i >= 0; i--) {
+                    let ring = scoreAnimations[i];
+                    ring.scale.x += 0.05; ring.scale.y += 0.05; ring.scale.z += 0.05;
+                    ring.position.y -= 0.03; ring.material.opacity -= 0.02; 
+                    
+                    if (ring.material.opacity <= 0) {
+                        scene.remove(ring); ring.geometry.dispose(); ring.material.dispose();
+                        scoreAnimations.splice(i, 1);
+                    }
+                }
+
+                if (streak >= 3) {
+                    const moveSpeed = Math.min(0.0012, 0.0004 + (streak - 3) * 0.0001);
+                    const range = Math.min(3, 1 + (streak - 3) * 0.5); 
+                    const x = Math.sin(Date.now() * moveSpeed) * range;
+                    hoopGroup.position.x = x; boardBody.position.x = x; backWall.position.x = x; 
+                } else { hoopGroup.position.x = 0; boardBody.position.x = 0; backWall.position.x = 0; }
+
+                if (isShooting && !hasScoredThisThrow) {
+                    const dX = Math.abs(ballBody.position.x - boardBody.position.x); const dZ = Math.abs(ballBody.position.z - (boardBody.position.z + 0.7));
+                    if (dX < 0.5 && dZ < 0.5 && ballBody.position.y > 4.5 && ballBody.position.y < 5.5 && ballBody.velocity.y < 0) {
+                        score += 10; streak++; hasScoredThisThrow = true;
+                        document.getElementById('scoreDisplay').innerText = score; document.getElementById('streakDisplay').innerText = streak;
+                        
+                        rim.material.color.setHex(0x00ff00); 
+                        setTimeout(() => rim.material.color.setHex(0xff0000), 500); 
+
+                        const ringGeo = new THREE.TorusGeometry(0.7, 0.1, 16, 32);
+                        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 1 });
+                        const effectRing = new THREE.Mesh(ringGeo, ringMat);
+                        
+                        effectRing.position.set(boardBody.position.x, 5.2, boardBody.position.z + 0.7);
+                        effectRing.rotation.x = Math.PI / 2;
+                        scene.add(effectRing);
+                        scoreAnimations.push(effectRing);
+
+                        playSwishSound();
+                        setTimeout(playArcadeDing, 200);
+
+                        showMsg(streak >= 3 ? "UNSTOPPABLE! 🔥" : "GOOD JOB!");
+                    }
+                }
+                renderer.render(scene, camera);
+            }
+            
+            window.addEventListener('resize', () => { 
+                camera.aspect = window.innerWidth / window.innerHeight; 
+                camera.updateProjectionMatrix(); 
+                renderer.setSize(window.innerWidth, window.innerHeight); 
+            });
+            animate();
+        }
+    </script>
+</body>
+</html>
